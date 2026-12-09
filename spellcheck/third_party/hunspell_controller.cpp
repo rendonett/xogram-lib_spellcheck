@@ -184,8 +184,39 @@ QChar::Script HunspellEngine::script() {
 	return _script;
 }
 
+namespace {
+
+std::unique_ptr<Hunspell> CreateEmptyCustomDict() {
+	const auto dir = ::Spellchecker::WorkingDirPath();
+	if (!dir.isEmpty()) {
+		QDir().mkpath(dir);
+		const auto affPath = dir + u"/custom_base.aff"_q;
+		const auto dicPath = dir + u"/custom_base.dic"_q;
+		if (!QFileInfo::exists(affPath)) {
+			QFile f(affPath);
+			if (f.open(QIODevice::WriteOnly)) {
+				f.write("SET UTF-8\n");
+			}
+		}
+		if (!QFileInfo::exists(dicPath)) {
+			QFile f(dicPath);
+			if (f.open(QIODevice::WriteOnly)) {
+				f.write("1\nxogram\n");
+			}
+		}
+		if (QFileInfo::exists(affPath) && QFileInfo::exists(dicPath)) {
+			return std::make_unique<Hunspell>(
+				QFile::encodeName(affPath).constData(),
+				QFile::encodeName(dicPath).constData());
+		}
+	}
+	return std::make_unique<Hunspell>("", "");
+}
+
+} // namespace
+
 HunspellService::HunspellService()
-: _customDict(std::make_unique<Hunspell>("", "")) {
+: _customDict(CreateEmptyCustomDict()) {
 	// Remove the helper files of the old UTF table workaround.
 	if (const auto dir = ::Spellchecker::WorkingDirPath(); !dir.isEmpty()) {
 		QFile::remove(dir + u"/utf_helper.aff"_q);
